@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>テスト｜uranaido-calendar</title>
+<style>body{font-family:sans-serif;line-height:1.7;margin:24px}.ng{color:#b8241a;font-weight:700}</style>
+</head>
+<body>
+<h1>テスト</h1>
+<p id="sum"></p>
+<ol id="log"></ol>
+<script src="../js/holidays.js"></script>
+<script src="../js/events.js"></script>
+<script src="../js/app.js"></script>
+<script>
+/* 内閣府が公表している祝日の日付（2022年から2027年）
+   https://www8.cao.go.jp/chosei/shukujitsu/gaiyou.html */
+var OFFICIAL = {
+  2022: '01-01 01-10 02-11 02-23 03-21 04-29 05-03 05-04 05-05 07-18 08-11 09-19 09-23 10-10 11-03 11-23',
+  2023: '01-01 01-02 01-09 02-11 02-23 03-21 04-29 05-03 05-04 05-05 07-17 08-11 09-18 09-23 10-09 11-03 11-23',
+  2024: '01-01 01-08 02-11 02-12 02-23 03-20 04-29 05-03 05-04 05-05 05-06 07-15 08-11 08-12 09-16 09-22 09-23 10-14 11-03 11-04 11-23',
+  2025: '01-01 01-13 02-11 02-23 02-24 03-20 04-29 05-03 05-04 05-05 05-06 07-21 08-11 09-15 09-23 10-13 11-03 11-23 11-24',
+  2026: '01-01 01-12 02-11 02-23 03-20 04-29 05-03 05-04 05-05 05-06 07-20 08-11 09-21 09-22 09-23 10-12 11-03 11-23',
+  2027: '01-01 01-11 02-11 02-23 03-21 03-22 04-29 05-03 05-04 05-05 07-19 08-11 09-20 09-23 10-11 11-03 11-23'
+};
+var ok = 0, ng = 0;
+function check(name, got, want) {
+  var pass = JSON.stringify(got) === JSON.stringify(want), li = document.createElement('li');
+  pass ? ok++ : ng++;
+  li.textContent = (pass ? 'OK ' : 'NG ') + name + (pass ? '' : '：' + JSON.stringify(got) + ' / 正しくは ' + JSON.stringify(want));
+  if (!pass) li.className = 'ng';
+  document.getElementById('log').appendChild(li);
+}
+/* その年に予定があたる日の一覧 */
+function days(event, year) {
+  var out = [];
+  for (var t = Date.UTC(year, 0, 1); t < Date.UTC(year + 1, 0, 1); t += 86400000) {
+    var iso = new Date(t).toISOString().slice(0, 10);
+    if (CalendarEvents.occursOn(event, iso)) out.push(iso.slice(5));
+  }
+  return out;
+}
+
+Object.keys(OFFICIAL).forEach(function (y) {
+  var got = Object.keys(japaneseHolidays(+y)).sort().map(function (k) { return k.slice(5); }).join(' ');
+  check(y + '年の祝日が内閣府の一覧と同じ', got, OFFICIAL[y]);
+});
+check('2026年9月22日は国民の休日', japaneseHolidays(2026)['2026-09-22'], '国民の休日');
+check('2027年3月22日は振替休日', japaneseHolidays(2027)['2027-03-22'], '振替休日');
+
+check('2027年1月、日曜始まりの1週目', monthWeeks(2027, 1, 0)[0], [0, 0, 0, 0, 0, 1, 2]);
+check('2027年1月、月曜始まりの1週目', monthWeeks(2027, 1, 1)[0], [0, 0, 0, 0, 1, 2, 3]);
+check('2027年2月、月曜始まりは4週', monthWeeks(2027, 2, 1).length, 4);
+
+check('繰り返しなし', days({ date: '2027-04-10', repeat: 'none' }, 2027), ['04-10']);
+check('毎週は開始日から', days({ date: '2027-12-10', repeat: 'week' }, 2027), ['12-10', '12-17', '12-24', '12-31']);
+check('毎月 第2火曜日', days({ date: '2027-01-12', repeat: 'nth' }, 2027),
+  ['01-12', '02-09', '03-09', '04-13', '05-11', '06-08', '07-13', '08-10', '09-14', '10-12', '11-09', '12-14']);
+check('第5金曜日は、ない月を飛ばす', days({ date: '2027-01-29', repeat: 'nth' }, 2027), ['01-29', '04-30', '07-30', '10-29', '12-31']);
+check('毎年', days({ date: '1990-06-15', repeat: 'year' }, 2027), ['06-15']);
+check('2月29日生まれ、平年は28日', days({ date: '2000-02-29', repeat: 'year' }, 2027), ['02-28']);
+check('2月29日生まれ、うるう年は29日', days({ date: '2000-02-29', repeat: 'year' }, 2028), ['02-29']);
+
+check('正しくない予定は読み込まない', CalendarEvents.clean([
+  { date: '2027-02-30', text: 'a', repeat: 'none' }, { date: '2027-02-01', text: ' ', repeat: 'none' },
+  { date: '2027-02-01', text: 'a', repeat: 'x' }, null, { id: 'k1', date: '2027-02-01', text: ' 会議 ', repeat: 'none' }
+]), [{ id: 'k1', date: '2027-02-01', text: '会議', repeat: 'none' }]);
+
+var made = CalendarEvents.clean([{ date: '2027-02-01', text: 'a', repeat: 'none' }, { date: '2027-02-01', text: 'b', repeat: 'none' }]);
+check('新しい予定には別々のIDが付く', typeof made[0].id === 'string' && typeof made[1].id === 'string' && made[0].id !== made[1].id, true);
+
+var ics = CalendarEvents.toICS([
+  { id: 'k1', date: '2027-01-12', text: '資源ごみ, 缶;びん', repeat: 'nth' },
+  { id: 'k2', date: '2000-02-29', text: 'とても長い名前の記念日とても長い名前の記念日とても長い名前の記念日', repeat: 'year' },
+  { id: 'k3', date: '2027-12-31', text: '大掃除', repeat: 'none' }
+], japaneseHolidays(2027), new Date('2027-01-01T00:00:00Z'));
+var lines = ics.split('\r\n');
+check('.ics の予定の数', lines.filter(function (l) { return l === 'BEGIN:VEVENT'; }).length, 20);
+check('.ics の第2火曜日', lines.indexOf('RRULE:FREQ=MONTHLY;BYDAY=2TU') > 0, true);
+check('.ics の記号', lines.indexOf('SUMMARY:資源ごみ\\, 缶\\;びん') > 0, true);
+check('.ics の終わりの日は翌日', lines.indexOf('DTEND;VALUE=DATE:20280101') > 0, true);
+check('.ics の1行は75バイトまで', lines.every(function (l) { return new TextEncoder().encode(l).length <= 75; }), true);
+check('.ics の折り返しを戻すと元の文', ics.replace(/\r\n /g, '').indexOf('SUMMARY:とても長い名前の記念日とても長い名前の記念日とても長い名前の記念日\r\n') > 0, true);
+
+document.getElementById('sum').textContent = 'OK ' + ok + '件、NG ' + ng + '件';
+</script>
+</body>
+</html>
