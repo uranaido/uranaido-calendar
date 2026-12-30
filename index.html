@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>月間カレンダー作成ツール</title>
+<link rel="stylesheet" href="style.css">
+<style id="pagesize">@page{size:A4 landscape;margin:12mm}</style>
+</head>
+<body>
+<div class="wrap">
+<div class="noprint">
+<h1>月間カレンダー作成ツール</h1>
+<p>日本の祝日と自分の予定が入った月間カレンダーを作り、A4で印刷したりPDFで保存したりできます。入力した内容はこのブラウザの中だけに保存され、どこにも送信されません。</p>
+<div class="panel">
+<label>年<select id="year"></select></label>
+<label>月<select id="month"></select></label>
+<label>週の始まり<select id="start"><option value="0">日曜始まり</option><option value="1">月曜始まり</option></select></label>
+<label>用紙の向き<select id="paper"><option value="land">A4横</option><option value="port">A4縦</option></select></label>
+<label>見出し（任意）<input type="text" id="title" maxlength="30" placeholder="例：家族の予定"></label>
+<label class="check"><input type="checkbox" id="hol" checked>祝日を表示</label>
+<button type="button" id="print">印刷・PDF保存</button>
+</div>
+
+<h2>予定・記念日</h2>
+<form class="panel" id="add">
+<label>日付<input type="date" id="date" min="1900-01-01" max="2050-12-31" required></label>
+<label>内容<input type="text" id="text" maxlength="40" placeholder="例：資源ごみ" required></label>
+<label>繰り返し<select id="repeat">
+<option value="none">なし</option>
+<option value="week">毎週（同じ曜日）</option>
+<option value="nth">毎月（第2火曜日など）</option>
+<option value="year">毎年（誕生日・記念日）</option>
+</select></label>
+<button type="submit">追加</button>
+</form>
+<p id="status" role="status"></p>
+<p id="empty">予定はまだありません。</p>
+<ul id="list"></ul>
+</div>
+
+<div id="out"></div>
+
+<div class="noprint">
+<h2>書き出し・バックアップ</h2>
+<div class="buttons">
+<button type="button" class="sub" id="ics">予定と祝日を.icsで保存</button>
+<button type="button" class="sub" id="csv">この年の祝日をCSVで保存</button>
+<button type="button" class="sub" id="backup">バックアップを保存</button>
+<label class="file">バックアップを読み込む<input type="file" id="restore" accept=".json,application/json"></label>
+</div>
+<p>.icsファイルは、GoogleカレンダーやiPhone、Outlookのカレンダーに取り込めます。</p>
+<h2>祝日について</h2>
+<p>2022年から2050年までに対応しています。春分の日と秋分の日は、前の年の2月に官報で正式に決まるため、発表前の年の日付は予測です。法律の改正で変わることもあるので、大切な予定は<a href="https://www8.cao.go.jp/chosei/shukujitsu/gaiyou.html">内閣府の案内</a>でも確かめてください。</p>
+</div>
+</div>
+<script src="js/holidays.js"></script>
+<script src="js/events.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
